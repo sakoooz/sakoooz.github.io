@@ -1,0 +1,175 @@
+<!DOCTYPE html>
+<html lang="ja" data-mode="system">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="脚本メモ">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="theme-color" content="#f6f2ea">
+<title>脚本メモ</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="app">
+
+  <!-- 作品一覧 -->
+  <section id="v-list" class="view">
+    <header class="bar">
+      <div class="bar-title"><b>脚本メモ</b><small>NOVEL by SCENE 用</small></div>
+      <div class="bar-right">
+        <button class="txt-btn" data-act="open-import">読み込み</button>
+        <button class="txt-btn" data-act="open-settings">設定</button>
+      </div>
+    </header>
+    <div class="scroller" id="list-scroller">
+      <div class="list-wrap">
+        <div id="works"></div>
+        <p class="note" id="list-note"></p>
+      </div>
+    </div>
+    <button class="fab" data-act="new-work">＋ 新規作成</button>
+  </section>
+
+  <!-- 編集 -->
+  <section id="v-edit" class="view" hidden>
+    <header class="bar">
+      <button class="txt-btn back" data-act="back">‹ 作品</button>
+      <div class="bar-center"><span id="count">0字</span><span id="state">保存済み</span></div>
+      <div class="bar-right">
+        <button class="txt-btn" data-act="open-scenes">目次</button>
+        <button class="txt-btn" data-act="open-people">人物</button>
+        <button class="txt-btn" data-act="open-editmenu">⋯</button>
+      </div>
+    </header>
+    <div class="scroller" id="scroller">
+      <div class="doc">
+        <input id="title" class="title" type="text" placeholder="タイトル" autocomplete="off" autocapitalize="off">
+        <div class="paper" id="paper">
+          <div class="ov" id="ov" aria-hidden="true"></div>
+          <textarea id="ta" spellcheck="false" autocomplete="off" autocorrect="off" autocapitalize="off" placeholder="ここに脚本を書く。行頭が ■ や「1-1　」で始まる行がシーンの柱になります。"></textarea>
+        </div>
+      </div>
+    </div>
+    <div class="kbbar" id="kbbar">
+      <div class="strip" id="suggest"></div>
+      <div class="strip keys" id="keys">
+        <button data-ins="■ " data-line="1">柱</button>
+        <button data-pair="「」">「」</button>
+        <button data-pair="『』">『』</button>
+        <button data-pair="（）">（）</button>
+        <button data-ins="N：" data-line="1">N：</button>
+        <button data-ins="（SE：）" data-back="1">SE</button>
+        <button data-pair="【】">【】</button>
+        <button data-ins="――">――</button>
+        <button data-ins="……">……</button>
+      </div>
+    </div>
+  </section>
+
+</div>
+
+<div id="backdrop" hidden></div>
+
+<!-- 新規作成 -->
+<div class="sheet" id="s-new" hidden>
+  <div class="sheet-head"><b>新規作成（短編）</b><button class="txt-btn" data-act="close">閉じる</button></div>
+  <div class="sheet-body">
+    <p class="label">構成</p>
+    <div class="choices" id="tpl-choices">
+      <label><input type="radio" name="tpl" value="free" checked><span>自由形式</span></label>
+      <label><input type="radio" name="tpl" value="sanmaku"><span>三幕構成</span></label>
+      <label><input type="radio" name="tpl" value="kishoten"><span>起承転結</span></label>
+      <label><input type="radio" name="tpl" value="jhk"><span>序破急</span></label>
+    </div>
+    <p class="note">タイトルは作成後に、画面の一番上で書き換えられます。空のままなら「無題の作品001」の形式で作ります。ブロック（【序】など）は、あとから自由に変えられます。</p>
+    <button class="primary" data-act="create-work">作成する</button>
+  </div>
+</div>
+
+<!-- 目次 -->
+<div class="sheet" id="s-scenes" hidden>
+  <div class="sheet-head"><b>目次</b><button class="txt-btn" data-act="close">閉じる</button></div>
+  <div class="sheet-body" id="scene-list"></div>
+</div>
+
+<!-- 人物 -->
+<div class="sheet tall" id="s-people" hidden>
+  <div class="sheet-head"><b>人物</b><button class="txt-btn" data-act="close">完了</button></div>
+  <div class="sheet-body">
+    <p class="note">登録した名前だけが、セリフの人物名の色（テーマ色）になり、入力の補完に出ます。未登録の名前は灰色のままなので、打ち間違いに気づけます。「読み」は、ひらがなで入れると補完で拾われます。</p>
+    <div id="pick-box"></div>
+    <div id="people-list"></div>
+    <button class="secondary" data-act="add-person">＋ 人物を追加</button>
+    <button class="secondary" data-act="scan-people">脚本から未登録の名前を拾う</button>
+  </div>
+</div>
+
+<!-- 書き出し -->
+<div class="sheet" id="s-export" hidden>
+  <div class="sheet-head"><b>書き出し</b><button class="txt-btn" data-act="close">閉じる</button></div>
+  <div class="sheet-body">
+    <p class="label" id="export-name"></p>
+    <div class="choices">
+      <label><input type="radio" name="fmt" value="md" checked><span>脚本（.md）<small>デスクトップの脚本エディタにそのまま貼れる形</small></span></label>
+      <label><input type="radio" name="fmt" value="json"><span>作品ごと（.json）<small>タイトル・脚本・人物をまとめて。読み込み用</small></span></label>
+    </div>
+    <button class="primary" data-act="do-share">共有（AirDrop／ファイルに保存）</button>
+    <button class="secondary" data-act="do-download">ダウンロード</button>
+    <button class="secondary" data-act="do-copy">脚本をテキストでコピー</button>
+    <p class="note">「共有」を押すと出る一覧から、AirDrop で Mac へ送れます。「“ファイルに保存”」を選べば iCloud ドライブにも置けます。コピーは、Mac の脚本エディタへユニバーサルクリップボードで貼れます。</p>
+  </div>
+</div>
+
+<!-- 編集メニュー -->
+<div class="sheet" id="s-editmenu" hidden>
+  <div class="sheet-body menu">
+    <button data-act="open-export">書き出し…</button>
+    <button data-act="open-settings">設定…</button>
+    <button data-act="close">閉じる</button>
+  </div>
+</div>
+
+<!-- 作品メニュー -->
+<div class="sheet" id="s-workmenu" hidden>
+  <div class="sheet-body menu">
+    <p class="label" id="workmenu-name"></p>
+    <button data-act="wm-export">書き出し…</button>
+    <button class="danger" data-act="wm-delete">削除…</button>
+    <button data-act="close">閉じる</button>
+  </div>
+</div>
+
+<!-- 設定 -->
+<div class="sheet tall" id="s-settings" hidden>
+  <div class="sheet-head"><b>設定</b><button class="txt-btn" data-act="close">完了</button></div>
+  <div class="sheet-body">
+    <p class="label">外観</p>
+    <div class="seg" id="seg-mode">
+      <button data-mode="system">システム</button><button data-mode="light">ライト</button><button data-mode="dark">ダーク</button>
+    </div>
+    <p class="label">テーマ色</p>
+    <div class="swatches" id="swatches"></div>
+    <p class="label">表示文字サイズ</p>
+    <div class="seg" id="seg-size">
+      <button data-size="0">小</button><button data-size="1">標準</button><button data-size="2">大</button><button data-size="3">特大</button>
+    </div>
+    <p class="label">バックアップ</p>
+    <p class="note" id="backup-note"></p>
+    <button class="secondary" data-act="backup-all">全作品をバックアップ（共有）</button>
+    <button class="secondary" data-act="open-import">バックアップから読み込む／ファイルを読み込む</button>
+    <p class="label">一般</p>
+    <button class="secondary" data-act="reset-seq">仮タイトルの番号を001に戻す</button>
+    <div id="trash-box"></div>
+    <p class="note" id="storage-note"></p>
+  </div>
+</div>
+
+<input type="file" id="file-in" accept=".json,.md,.markdown,.txt,text/plain,application/json" multiple hidden>
+<div id="toast" hidden></div>
+<script src="script.js"></script>
+</body>
+</html>
